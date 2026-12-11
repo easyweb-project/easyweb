@@ -1,0 +1,22 @@
+// Run with: node tests/alert-modes.test.cjs
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync('main.html','utf8');
+const section=html.slice(html.indexOf('function syncAlertModes('),html.indexOf('$("#builderEnabled").onchange='));
+assert(section.startsWith('function syncAlertModes('));
+const fields={'#builderEnabled':{checked:true},'#customTextEnabled':{checked:false},'#builderFields':{disabled:false},'#customTextFields':{disabled:true}};
+let changes=0;
+const ctx={$:id=>fields[id],customTextScopeStatus:()=>changes++};vm.createContext(ctx);vm.runInContext(section,ctx);
+vm.runInContext('syncAlertModes()',ctx);
+assert.equal(fields['#builderFields'].disabled,false);assert.equal(fields['#customTextFields'].disabled,true);
+fields['#customTextEnabled'].checked=true;vm.runInContext('syncAlertModes("custom")',ctx);
+assert.equal(fields['#builderEnabled'].checked,false);assert.equal(fields['#builderFields'].disabled,true);assert.equal(fields['#customTextFields'].disabled,false);
+fields['#builderEnabled'].checked=true;vm.runInContext('syncAlertModes("builder")',ctx);
+assert.equal(fields['#customTextEnabled'].checked,false);assert.equal(fields['#customTextFields'].disabled,true);assert.equal(fields['#builderFields'].disabled,false);
+fields['#builderEnabled'].checked=false;vm.runInContext('syncAlertModes("builder")',ctx);
+assert.equal(fields['#builderFields'].disabled,true);assert.equal(fields['#customTextFields'].disabled,true);
+assert.equal(changes,4);
+assert.match(html,/<fieldset[^>]*id="builderFields"/);
+assert.match(html,/<fieldset[^>]*id="customTextFields"[^>]*disabled/);
+console.log('Builder and custom text modes are mutually exclusive and can both be off');

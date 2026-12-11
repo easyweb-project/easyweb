@@ -1,0 +1,21 @@
+// Run with: node tests/header-builder.test.cjs
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('main.html', 'utf8');
+const begin = html.indexOf('const EANBLK=');
+const end = html.indexOf('// Guided builder uses', begin);
+assert(begin >= 0 && end > begin);
+const context = { D: {SAME: {'51059':'Fairfax County'}, ORGS: {EAS:'EAS'}}, ENC: {RMT:'Test'} };
+vm.createContext(context);
+vm.runInContext(html.slice(begin, end), context);
+const parse = text => vm.runInContext(`shParse(${JSON.stringify(text)})`, context);
+const header = (org, event, loc='051059') => `ZCZC-${org}-${event}-${loc}+0030-0011200-TEST-`;
+assert.equal(parse(header('EAS','RMT')).m.evt, 'RMT');
+assert.equal(parse(header('XYZ','ABC')).m.org, 'XYZ');
+assert.equal(parse(header('PEP','ABC')).err, 'EAN ENCODING BLOCKED');
+assert.equal(parse(header('EAN','ABC')).err, 'EAN ENCODING BLOCKED');
+assert.equal(parse(header('XYZ','EAN')).err, 'EAN ENCODING BLOCKED');
+assert.match(parse(header('XYZ','ABC','099999')).err, /UNKNOWN LOCATION/);
+assert.match(parse(header('XY','ABC')).err, /BAD HEADER/);
+console.log('Standard and custom SAME codes validated; EAN and PEP remain blocked');
